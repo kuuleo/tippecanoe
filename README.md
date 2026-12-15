@@ -1,3 +1,24 @@
+<!-- drifter-fork-note -->
+# tippecanoe — the Drifter fork
+
+Upstream's README is below. **We use it unmodified**, for two jobs:
+
+```
+tippecanoe   stamping a per-feature minzoom onto label and linework data
+tile-join    merging the tilemaker slices into one planet.mbtiles
+```
+
+The per-feature minzoom is the point: `{"tippecanoe":{"minzoom":N}}` on each
+feature is how a label or a river earns the zoom it appears at, rather than a
+whole layer switching on at once.
+
+Cloned into `~/.cache/` by
+[`kuuleo/sequentially-generate-planet-mbtiles`](https://github.com/kuuleo/sequentially-generate-planet-mbtiles).
+Reasoning in [`kuuleo/drifter`](https://github.com/kuuleo/drifter) under
+`docs/tiles.md`.
+
+---
+
 tippecanoe
 ==========
 
