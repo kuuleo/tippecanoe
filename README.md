@@ -27,7 +27,6 @@ Builds [vector tilesets](https://github.com/mapbox/vector-tile-spec/) from large
 
 This is the official home of Tippecanoe, developed and actively maintained by [Erica Fischer](https://github.com/e-n-f) at [Felt](https://felt.com). 
 
-For a self-hosted, API driven version of Tippecanoe, contact a technical sales engineer at sales@felt.com. Felt produces highly performant, automatically projected versions of your data, and utilizes a rendering engine, built on top of [MapLibre GL JS](https://github.com/maplibre/maplibre-gl-js), to style vector and raster data.
 
 Version 2.0.0 is equivalent to [1.36.0](https://github.com/mapbox/tippecanoe/tree/1.36.0) in the original repository. Thank you Mapbox for the many years of early support.
 
@@ -108,209 +107,6 @@ Tippecanoe try dropping what should be the least visible features at each zoom l
 (If it drops too many features, use `-x` to leave out some feature attributes that
 you didn't really need.)
 
-Examples
---------
-
-Create a tileset of TIGER roads for Alameda County, to zoom level 13, with a custom layer name and description:
-
-```sh
-$ tippecanoe -o alameda.mbtiles -l alameda -n "Alameda County from TIGER" -z13 tl_2014_06001_roads.json
-```
-
-Create a tileset of all TIGER roads, at only zoom level 12, but with higher detail than normal,
-with a custom layer name and description, and leaving out the `LINEARID` and `RTTYP` attributes:
-
-```sh
-$ cat tiger/tl_2014_*_roads.json | tippecanoe -o tiger.mbtiles -l roads -n "All TIGER roads, one zoom" -z12 -Z12 -d14 -x LINEARID -x RTTYP
-```
-
-Cookbook
---------
-
-### Linear features (world railroads), visible at all zoom levels
-
-```sh
-curl -L -O https://www.naturalearthdata.com/http//www.naturalearthdata.com/download/10m/cultural/ne_10m_railroads.zip
-unzip ne_10m_railroads.zip
-ogr2ogr -f GeoJSON ne_10m_railroads.geojson ne_10m_railroads.shp
-
-tippecanoe -zg -o ne_10m_railroads.mbtiles --drop-densest-as-needed --extend-zooms-if-still-dropping ne_10m_railroads.geojson
-```
-
-* `-zg`: Automatically choose a maxzoom that should be sufficient to clearly distinguish the features and the detail within each feature
-* `--drop-densest-as-needed`: If the tiles are too big at low zoom levels, drop the least-visible features to allow tiles to be created with those features that remain
-* `--extend-zooms-if-still-dropping`: If even the tiles at high zoom levels are too big, keep adding zoom levels until one is reached that can represent all the features
-
-### Discontinuous polygon features (buildings of Rhode Island), visible at all zoom levels
-
-```sh
-curl -L -O https://usbuildingdata.blob.core.windows.net/usbuildings-v1-1/RhodeIsland.zip
-unzip RhodeIsland.zip
-
-tippecanoe -zg -o RhodeIsland.mbtiles --drop-densest-as-needed --extend-zooms-if-still-dropping RhodeIsland.geojson
-```
-
-* `-zg`: Automatically choose a maxzoom that should be sufficient to clearly distinguish the features and the detail within each feature
-* `--drop-densest-as-needed`: If the tiles are too big at low or medium zoom levels, drop the least-visible features to allow tiles to be created with those features that remain
-* `--extend-zooms-if-still-dropping`: If even the tiles at high zoom levels are too big, keep adding zoom levels until one is reached that can represent all the features
-
-### Continuous polygon features (states and provinces), visible at all zoom levels
-
-```sh
-curl -L -O https://www.naturalearthdata.com/http//www.naturalearthdata.com/download/10m/cultural/ne_10m_admin_1_states_provinces.zip
-unzip -o ne_10m_admin_1_states_provinces.zip
-ogr2ogr -f GeoJSON ne_10m_admin_1_states_provinces.geojson ne_10m_admin_1_states_provinces.shp
-
-tippecanoe -zg -o ne_10m_admin_1_states_provinces.mbtiles --coalesce-densest-as-needed --extend-zooms-if-still-dropping ne_10m_admin_1_states_provinces.geojson
-```
-
-* `-zg`: Automatically choose a maxzoom that should be sufficient to clearly distinguish the features and the detail within each feature
-* `--coalesce-densest-as-needed`: If the tiles are too big at low or medium zoom levels, merge as many features together as are necessary to allow tiles to be created with those features that are still distinguished
-* `--extend-zooms-if-still-dropping`: If even the tiles at high zoom levels are too big, keep adding zoom levels until one is reached that can represent all the features
-
-### Large point dataset (GPS bus locations), for visualization at all zoom levels
-
-```sh
-curl -L -O ftp://avl-data.sfmta.com/avl_data/avl_raw/sfmtaAVLRawData01012013.csv
-sed 's/PREDICTABLE.*/PREDICTABLE/' sfmtaAVLRawData01012013.csv > sfmta.csv
-tippecanoe -zg -o sfmta.mbtiles --drop-densest-as-needed --extend-zooms-if-still-dropping sfmta.csv
-```
-
-(The `sed` line is to clean the corrupt CSV header, which contains the wrong number of fields.)
-
-* `-zg`: Automatically choose a maxzoom that should be sufficient to clearly distinguish the features and the detail within each feature
-* `--drop-densest-as-needed`: If the tiles are too big at low or medium zoom levels, drop the least-visible features to allow tiles to be created with those features that remain
-* `--extend-zooms-if-still-dropping`: If even the tiles at high zoom levels are too big, keep adding zoom levels until one is reached that can represent all the features
-
-### Clustered points (world cities), summing the clustered population, visible at all zoom levels
-
-```sh
-curl -L -O https://www.naturalearthdata.com/http//www.naturalearthdata.com/download/10m/cultural/ne_10m_populated_places.zip
-unzip -o ne_10m_populated_places.zip
-ogr2ogr -f GeoJSON ne_10m_populated_places.geojson ne_10m_populated_places.shp
-
-tippecanoe -zg -o ne_10m_populated_places.mbtiles -r1 --cluster-distance=10 --accumulate-attribute=POP_MAX:sum ne_10m_populated_places.geojson
-```
-
-* `-zg`: Automatically choose a maxzoom that should be sufficient to clearly distinguish the features and the detail within each feature
-* `-r1`: Do not automatically drop a fraction of points at low zoom levels, since clustering will be used instead
-* `--cluster-distance=10`: Cluster together features that are closer than about 10 pixels from each other
-* `--accumulate-attribute=POP_MAX:sum`: Sum the `POP_MAX` (population) attribute in features that are clustered together. Other attributes will be arbitrarily taken from the first feature in the cluster.
-
-### Show countries at low zoom levels but states at higher zoom levels
-
-```sh
-curl -L -O https://www.naturalearthdata.com/http//www.naturalearthdata.com/download/10m/cultural/ne_10m_admin_0_countries.zip
-unzip ne_10m_admin_0_countries.zip
-ogr2ogr -f GeoJSON ne_10m_admin_0_countries.geojson ne_10m_admin_0_countries.shp
-
-curl -L -O https://www.naturalearthdata.com/http//www.naturalearthdata.com/download/10m/cultural/ne_10m_admin_1_states_provinces.zip
-unzip -o ne_10m_admin_1_states_provinces.zip
-ogr2ogr -f GeoJSON ne_10m_admin_1_states_provinces.geojson ne_10m_admin_1_states_provinces.shp
-
-tippecanoe -z3 -o countries-z3.mbtiles --coalesce-densest-as-needed ne_10m_admin_0_countries.geojson
-tippecanoe -zg -Z4 -o states-Z4.mbtiles --coalesce-densest-as-needed --extend-zooms-if-still-dropping ne_10m_admin_1_states_provinces.geojson
-tile-join -o states-countries.mbtiles countries-z3.mbtiles states-Z4.mbtiles
-```
-
-Countries:
-
-* `-z3`: Only generate zoom levels 0 through 3
-* `--coalesce-densest-as-needed`: If the tiles are too big at low or medium zoom levels, merge as many features together as are necessary to allow tiles to be created with those features that are still distinguished
-
-States and Provinces:
-
-* `-Z4`: Only generate zoom levels 4 and beyond
-* `-zg`: Automatically choose a maxzoom that should be sufficient to clearly distinguish the features and the detail within each feature
-* `--coalesce-densest-as-needed`: If the tiles are too big at low or medium zoom levels, merge as many features together as are necessary to allow tiles to be created with those features that are still distinguished
-* `--extend-zooms-if-still-dropping`: If even the tiles at high zoom levels are too big, keep adding zoom levels until one is reached that can represent all the features
-
-### Represent multiple sources (Illinois and Indiana counties) as separate layers
-
-```sh
-curl -L -O https://www2.census.gov/geo/tiger/TIGER2010/COUNTY/2010/tl_2010_17_county10.zip
-unzip tl_2010_17_county10.zip
-ogr2ogr -f GeoJSON tl_2010_17_county10.geojson tl_2010_17_county10.shp
-
-curl -L -O https://www2.census.gov/geo/tiger/TIGER2010/COUNTY/2010/tl_2010_18_county10.zip
-unzip tl_2010_18_county10.zip
-ogr2ogr -f GeoJSON tl_2010_18_county10.geojson tl_2010_18_county10.shp
-
-tippecanoe -zg -o counties-separate.mbtiles --coalesce-densest-as-needed --extend-zooms-if-still-dropping tl_2010_17_county10.geojson tl_2010_18_county10.geojson
-```
-
-* `-zg`: Automatically choose a maxzoom that should be sufficient to clearly distinguish the features and the detail within each feature
-* `--coalesce-densest-as-needed`: If the tiles are too big at low or medium zoom levels, merge as many features together as are necessary to allow tiles to be created with those features that are still distinguished
-* `--extend-zooms-if-still-dropping`: If even the tiles at high zoom levels are too big, keep adding zoom levels until one is reached that can represent all the features
-
-### Merge multiple sources (Illinois and Indiana counties) into the same layer
-
-```sh
-curl -L -O https://www2.census.gov/geo/tiger/TIGER2010/COUNTY/2010/tl_2010_17_county10.zip
-unzip tl_2010_17_county10.zip
-ogr2ogr -f GeoJSON tl_2010_17_county10.geojson tl_2010_17_county10.shp
-
-curl -L -O https://www2.census.gov/geo/tiger/TIGER2010/COUNTY/2010/tl_2010_18_county10.zip
-unzip tl_2010_18_county10.zip
-ogr2ogr -f GeoJSON tl_2010_18_county10.geojson tl_2010_18_county10.shp
-
-tippecanoe -zg -o counties-merged.mbtiles -l counties --coalesce-densest-as-needed --extend-zooms-if-still-dropping tl_2010_17_county10.geojson tl_2010_18_county10.geojson
-```
-
-As above, but
-
-* `-l counties`: Specify the layer name instead of letting it be derived from the source file names
-
-### Selectively remove and replace features (Census tracts) to update a tileset
-
-```sh
-# Retrieve and tile California 2000 Census tracts
-curl -L -O https://www2.census.gov/geo/tiger/TIGER2010/TRACT/2000/tl_2010_06_tract00.zip
-unzip tl_2010_06_tract00.zip
-ogr2ogr -f GeoJSON tl_2010_06_tract00.shp.json tl_2010_06_tract00.shp
-tippecanoe -z11 -o tracts.mbtiles -l tracts tl_2010_06_tract00.shp.json
-
-# Create a copy of the tileset, minus Alameda County (FIPS code 001)
-tile-join -j '{"*":["none",["==","COUNTYFP00","001"]]}' -f -o tracts-filtered.mbtiles tracts.mbtiles
-
-# Retrieve and tile Alameda County Census tracts for 2010
-curl -L -O https://www2.census.gov/geo/tiger/TIGER2010/TRACT/2010/tl_2010_06001_tract10.zip
-unzip tl_2010_06001_tract10.zip
-ogr2ogr -f GeoJSON tl_2010_06001_tract10.shp.json tl_2010_06001_tract10.shp
-tippecanoe -z11 -o tracts-added.mbtiles -l tracts tl_2010_06001_tract10.shp.json
-
-# Merge the filtered tileset and the tileset of new tracts into a final tileset
-tile-join -o tracts-final.mbtiles tracts-filtered.mbtiles tracts-added.mbtiles
-```
-
-The `-z11` option explicitly specifies the maxzoom, to make sure both the old and new tilesets have the same zoom range.
-
-The `-j` option to `tile-join` specifies a filter, so that only the desired features will be copied to the new tileset.
-This filter excludes (using `none`) any features whose FIPS code (`COUNTYFP00`) is the code for Alameda County (`001`).
-
-Options
--------
-
-There are a lot of options. A lot of the time you won't want to use any of them
-other than `-o` _output_`.mbtiles` to name the output file, and probably `-f` to
-delete the file that already exists with that name.
-
-If you aren't sure what the right maxzoom is for your data, `-zg` will guess one for you
-based on the density of features.
-
-Tippecanoe will normally drop a fraction of point features at zooms below the maxzoom,
-to keep the low-zoom tiles from getting too big. If you have a smaller data set where
-all the points would fit without dropping any of them, use `-r1` to keep them all.
-If you do want point dropping, but you still want the tiles to be denser than `-zg`
-thinks they should be, use `-B` to set a basezoom lower than the maxzoom.
-
-If some of your tiles are coming out too big in spite of the settings above, you will
-often want to use `--drop-densest-as-needed` to drop whatever fraction of the features
-is necessary at each zoom level to make that zoom level's tiles work.
-
-If your features have a lot of attributes, use `-y` to keep only the ones you really need.
-
-If your input is formatted as newline-delimited GeoJSON, use `-P` to make input parsing a lot faster.
 
 ### Output tileset
 
@@ -1032,3 +828,8 @@ and produces tile `outz/outx/outy` of `out.mvt.gz` from them.
  * `-m`: If a tile was created with the `--retain-points-multiplier` option, thin the tile back down to its normal feature count during overzooming. The first feature from each cluster will be retained, unless `-j` is used to specify a filter, in which case the first matching filter from each cluster will be retained instead.
  * `--preserve-input-order`: Restore a set of filtered features to its original input order
  * `--accumulate-attribute`: Behaves as in `tippecanoe` to sum attributes from the features of a multiplier cluster that are not included in the final output. The attributes from features that are filtered away with `-j` are *not* accumulated onto the output feature.
+
+
+---
+
+Upstream's text above is trimmed: the sales copy, install instructions and worked examples on other people's data are cut, because we build this in a container and never run it by hand. The option reference is kept in full — it is the reason to have this file. The original is at the upstream link.
